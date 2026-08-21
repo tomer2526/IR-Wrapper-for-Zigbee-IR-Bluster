@@ -83,3 +83,38 @@ def _encode_fastlz_literal_blocks(payload: bytes) -> bytes:
         blocks.append(len(chunk) - 1)
         blocks.extend(chunk)
     return bytes(blocks)
+
+
+# Broadlink IR clock tick length in microseconds.
+BROADLINK_TICK_US = 32.84
+
+
+def broadlink_b64_to_tuya(code: str) -> str:
+    """Convert a Broadlink base64 IR code (as used by integrations like
+    SmartIR) to the Tuya base64 format this blaster expects."""
+
+    return encode_tuya_ir(_broadlink_b64_to_timings(code))
+
+
+def _broadlink_b64_to_timings(code: str) -> list[int]:
+    """Decode a Broadlink IR packet into a list of pulse durations (us)."""
+
+    raw = base64.b64decode(code)
+    payload = raw[4:]  # skip type/repeat/length header
+    timings = []
+    i = 0
+    n = len(payload)
+    while i < n:
+        b = payload[i]
+        if b == 0x00:
+            if i + 2 >= n:
+                break
+            val = (payload[i + 1] << 8) | payload[i + 2]
+            i += 3
+        else:
+            val = b
+            i += 1
+        if val == 0:
+            continue
+        timings.append(round(val * BROADLINK_TICK_US))
+    return timings
