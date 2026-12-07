@@ -12,7 +12,13 @@ import voluptuous as vol
 from homeassistant.components import mqtt
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_ENTITY_ID
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.core import (
+    HomeAssistant,
+    ServiceCall,
+    ServiceResponse,
+    SupportsResponse,
+    callback,
+)
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.dispatcher import async_dispatcher_send
@@ -22,6 +28,7 @@ from .const import (
     ATTR_CODE,
     ATTR_FRIENDLY_NAME,
     ATTR_REPEAT,
+    ATTR_TIMEOUT,
     ATTR_ZHA_CLUSTER_ID,
     ATTR_ZHA_COMMAND,
     ATTR_ZHA_ENDPOINT_ID,
@@ -36,11 +43,13 @@ from .const import (
     CONF_ZHA_DEVICES,
     DEFAULT_BASE_TOPIC,
     DEFAULT_DISCOVERY_PREFIX,
+    DEFAULT_LEARN_TIMEOUT,
     DEFAULT_ZHA_CLUSTER_ID,
     DEFAULT_ZHA_COMMAND,
     DEFAULT_ZHA_ENDPOINT_ID,
     DOMAIN,
     PLATFORMS,
+    SERVICE_LEARN_CODE,
     SERVICE_SEND_CODE,
     SIGNAL_NEW_IR_DEVICE,
 )
@@ -63,6 +72,15 @@ SEND_CODE_SCHEMA = vol.Schema(
     }
 )
 
+LEARN_CODE_SCHEMA = vol.Schema(
+    {
+        vol.Required(CONF_ENTITY_ID): cv.entity_id,
+        vol.Optional(ATTR_TIMEOUT, default=DEFAULT_LEARN_TIMEOUT): vol.All(
+            vol.Coerce(float), vol.Range(min=5, max=120)
+        ),
+    }
+)
+
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up Z2M IR Bridge from a config entry."""
@@ -78,12 +96,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     manual_zha_devices = _zha_devices(entry_config.get(CONF_ZHA_DEVICES, ""))
 
     hass.data.setdefault(DOMAIN, {})
-    
+
     # Clean up old subscriptions if reloading
     old_data = hass.data[DOMAIN].get(entry.entry_id, {})
     for unsubscribe in old_data.get("unsub", []):
         unsubscribe()
-    
+
     # Initialize fresh entry data
     hass.data[DOMAIN][entry.entry_id] = {
         "base_topic": base_topic,
@@ -197,6 +215,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     if not hass.data.get(DOMAIN):
         hass.data.pop(DOMAIN, None)
+        for service in (SERVICE_SEND_CODE, SERVICE_LEARN_CODE):
+            hass.services.async_remove(DOMAIN, service)
 
     return unload_ok
 
@@ -216,6 +236,15 @@ async def async_reload_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
 @callback
 def _async_register_services(hass: HomeAssistant) -> None:
     """Register integration services once."""
+
+    if not hass.services.has_service(DOMAIN, SERVICE_LEARN_CODE):
+        hass.services.async_register(
+            DOMAIN,
+            SERVICE_LEARN_CODE,
+            _async_learn_code_service(hass),
+            schema=LEARN_CODE_SCHEMA,
+            supports_response=SupportsResponse.OPTIONAL,
+        )
 
     if hass.services.has_service(DOMAIN, SERVICE_SEND_CODE):
         return
@@ -268,6 +297,21 @@ def _async_register_services(hass: HomeAssistant) -> None:
         async_send_code,
         schema=SEND_CODE_SCHEMA,
     )
+
+
+def _async_learn_code_service(hass: HomeAssistant):
+    """Build the learn_code service handler."""
+
+    async def async_learn_code(call: ServiceCall) -> ServiceResponse:
+        entity_id = call.data[CONF_ENTITY_ID]
+        for data in hass.data.get(DOMAIN, {}).values():
+            for receiver in data.get("receivers", {}).values():
+                if receiver.entity_id == entity_id:
+                    return await receiver.async_learn(call.data[ATTR_TIMEOUT])
+
+        raise HomeAssistantError(f"{entity_id} is not a {DOMAIN} IR receiver")
+
+    return async_learn_code
 
 
 async def _async_send_zha_code(

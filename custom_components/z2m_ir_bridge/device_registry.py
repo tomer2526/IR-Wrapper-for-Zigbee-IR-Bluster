@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from .const import IR_KEYS, IR_MODELS
+from .const import ATTR_BACKEND, BACKEND_Z2M, BACKEND_ZHA, DOMAIN, IR_KEYS, IR_MODELS
 
 
 def is_ir_device(device: dict[str, Any], manual_friendly_names: set[str] | None = None) -> bool:
@@ -64,3 +64,28 @@ def normalize_device(device: dict[str, Any]) -> dict[str, Any] | None:
     normalized = dict(device)
     normalized["friendly_name"] = str(friendly_name)
     return normalized
+
+
+def device_model(device: dict[str, Any]) -> str | None:
+    """Return the best available model value."""
+
+    return (
+        device.get("model_id")
+        or device.get("model")
+        or device.get("definition", {}).get("model")
+        or device.get("device", {}).get("model")
+        or device.get("dev", {}).get("mdl")
+        or device.get("dev", {}).get("model")
+    )
+
+
+def build_device_info(friendly_name: str, device: dict[str, Any]) -> dict[str, Any]:
+    """Return the shared device info for every entity of one IR blaster."""
+
+    backend = device.get(ATTR_BACKEND, BACKEND_Z2M)
+    return {
+        "identifiers": {(DOMAIN, friendly_name)},
+        "name": friendly_name,
+        "manufacturer": "ZHA" if backend == BACKEND_ZHA else "Zigbee2MQTT",
+        "model": device_model(device),
+    }

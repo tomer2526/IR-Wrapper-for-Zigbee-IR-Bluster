@@ -5,7 +5,12 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from homeassistant.components.infrared import InfraredEntity
+try:
+    from homeassistant.components.infrared import InfraredEmitterEntity
+except ImportError:  # Home Assistant before the emitter/receiver split
+    from homeassistant.components.infrared import (
+        InfraredEntity as InfraredEmitterEntity,
+    )
 from homeassistant.components.mqtt import DOMAIN as MQTT_DOMAIN
 from homeassistant.core import HomeAssistant
 
@@ -23,12 +28,13 @@ from .const import (
     DEFAULT_ZHA_ENDPOINT_ID,
     DOMAIN,
 )
+from .device_registry import build_device_info
 from .mqtt_helpers import build_payload, build_topic, command_to_z2m_code
 
 _LOGGER = logging.getLogger(__name__)
 
 
-class Z2MInfraredEntity(InfraredEntity):
+class Z2MInfraredEntity(InfraredEmitterEntity):
     """A Home Assistant infrared emitter backed by a Zigbee2MQTT IR device."""
 
     _attr_has_entity_name = True
@@ -49,34 +55,7 @@ class Z2MInfraredEntity(InfraredEntity):
 
         self._attr_name = "IR emitter"
         self._attr_unique_id = f"{DOMAIN}_{friendly_name}"
-        self._attr_device_info = {
-            "identifiers": {(DOMAIN, friendly_name)},
-            "name": friendly_name,
-            "manufacturer": self._device_manufacturer,
-            "model": self._device_model,
-        }
-
-    @property
-    def _device_manufacturer(self) -> str:
-        """Return the backend manufacturer label."""
-
-        if self._device.get(ATTR_BACKEND, BACKEND_Z2M) == BACKEND_ZHA:
-            return "ZHA"
-
-        return "Zigbee2MQTT"
-
-    @property
-    def _device_model(self) -> str | None:
-        """Return the best available model value."""
-
-        return (
-            self._device.get("model_id")
-            or self._device.get("model")
-            or self._device.get("definition", {}).get("model")
-            or self._device.get("device", {}).get("model")
-            or self._device.get("dev", {}).get("mdl")
-            or self._device.get("dev", {}).get("model")
-        )
+        self._attr_device_info = build_device_info(friendly_name, self._device)
 
     async def async_send_command(self, command: Any, **kwargs: Any) -> None:
         """Send an IR command through the configured backend."""

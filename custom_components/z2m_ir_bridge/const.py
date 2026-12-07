@@ -10,7 +10,7 @@ DEFAULT_ZHA_CLUSTER_ID = 57348
 DEFAULT_ZHA_COMMAND = 2
 DEFAULT_ZHA_ENDPOINT_ID = 1
 
-PLATFORMS = ["infrared"]
+PLATFORMS = ["infrared", "button"]
 
 BACKEND_Z2M = "z2m"
 BACKEND_ZHA = "zha"
@@ -32,6 +32,18 @@ ATTR_ZHA_ENDPOINT_ID = "zha_endpoint_id"
 ATTR_ZHA_IEEE = "zha_ieee"
 
 SERVICE_SEND_CODE = "send_code"
+SERVICE_LEARN_CODE = "learn_code"
+
+ATTR_TIMEOUT = "timeout"
+ATTR_LAST_CODE = "last_code"
+DEFAULT_LEARN_TIMEOUT = 30
+
+EVENT_IR_RECEIVED = "z2m_ir_bridge_ir_received"
+
+ZHA_LEARN_COMMAND = 1
+ZHA_LEARN_POLL_INTERVAL = 0.5
+Z2M_LEARN_KEY = "learn_ir_code"
+Z2M_LEARNED_KEY = "learned_ir_code"
 
 SIGNAL_NEW_IR_DEVICE = "z2m_ir_bridge_new_ir_device_{}"
 

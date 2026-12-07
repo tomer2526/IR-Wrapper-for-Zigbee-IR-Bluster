@@ -57,3 +57,20 @@ send_code:
           min: 0
           max: 255
           mode: box
+learn_code:
+  fields:
+    entity_id:
+      required: true
+      selector:
+        entity:
+          integration: z2m_ir_bridge
+          domain: infrared
+    timeout:
+      required: false
+      default: 30
+      selector:
+        number:
+          min: 5
+          max: 120
+          unit_of_measurement: s
+          mode: box

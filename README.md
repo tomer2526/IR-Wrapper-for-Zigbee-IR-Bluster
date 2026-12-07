@@ -55,6 +55,38 @@ data:
   code: "CAUj4xEQAmwCEOAAAcALQAfAAwHSBuAZA0ArQCdAB8ADQA9AAUAPQAvAB0ALC9IGEAJsAhAC0gYQAg=="
 ```
 
+## Learning codes (IR receiver)
+
+Each blaster also gets an **IR receiver** entity and a **Learn IR code** button.
+
+These blasters cannot listen all the time. They only capture a code after they
+are put into learn mode, and then only one button press. So "receiving" works
+like this:
+
+1. Press **Learn IR code** (or call `z2m_ir_bridge.learn_code`).
+2. Within 30 seconds, point your remote at the blaster and press the button.
+3. The code appears in the receiver's `last_code` attribute, in the
+   `z2m_ir_bridge_ir_received` event, and in the action response. It is also
+   passed to Home Assistant's infrared platform as raw timings.
+
+```yaml
+action: z2m_ir_bridge.learn_code
+data:
+  entity_id: infrared.guest_room_ir_ir_receiver
+  timeout: 30
+response_variable: learned
+```
+
+`learned.code` can be sent again with `z2m_ir_bridge.send_code`.
+
+With Zigbee2MQTT, learning uses the `learn_ir_code` and `learned_ir_code`
+properties. If you learn the same button twice in a row, Zigbee2MQTT reports an
+unchanged value and the second learn times out. With ZHA, the Zosung quirk for
+your device must be active, because the learned code is read from it.
+
+The receiver needs a Home Assistant version with infrared receiver support.
+On older versions only the emitter is created.
+
 ## Notes
 
 The integration listens to Zigbee2MQTT bridge device payloads and MQTT discovery topics, detects IR-capable devices by known model or exposed IR properties, and publishes IR send commands back to Zigbee2MQTT. ZHA devices are configured manually and send through `zha.issue_zigbee_cluster_command`.

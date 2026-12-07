@@ -1,7 +1,7 @@
 {
   "domain": "z2m_ir_bridge",
   "name": "Zigbee IR Bridge",
-  "version": "1.1.2",
+  "version": "1.2.0",
   "homeassistant": "2026.4.0",
   "documentation": "https://github.com/tomer2526/IR-Wrapper-for-Zigbee-IR-Bluster",
   "issue_tracker": "https://github.com/tomer2526/IR-Wrapper-for-Zigbee-IR-Bluster/issues",
