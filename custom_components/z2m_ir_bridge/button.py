@@ -88,9 +88,9 @@ class Z2MIRLearnButton(ButtonEntity):
                 f"No IR receiver entity exists for {self._friendly_name}"
             )
         if receiver._learner.is_learning:  # noqa: SLF001
-            raise HomeAssistantError(
-                f"{self._friendly_name} is already waiting for an IR code"
-            )
+            # A second press while learning (e.g. a double tap) is harmless.
+            _LOGGER.debug("%s is already waiting for an IR code", self._friendly_name)
+            return
 
         async def _learn() -> None:
             try:

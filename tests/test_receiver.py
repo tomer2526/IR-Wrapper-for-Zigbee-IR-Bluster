@@ -278,3 +278,27 @@ async def test_z2m_learn(hass: HomeAssistant, mqtt_mock) -> None:
 
     result = await task
     assert result["code"] == CODE
+
+
+async def test_learn_button_double_press(
+    hass: HomeAssistant, mqtt_mock, zha_device: FakeZigpyDevice
+) -> None:
+    """A second press while learning is ignored instead of raising."""
+
+    _register_zha_service(hass, zha_device, CODE)
+    await _setup_zha(hass)
+    events = async_capture_events(hass, EVENT_IR_RECEIVED)
+
+    for _ in range(2):
+        await hass.services.async_call(
+            "button",
+            "press",
+            {CONF_ENTITY_ID: "button.blaster_1_ir_learn_ir_code"},
+            blocking=True,
+        )
+    for _ in range(50):
+        await asyncio.sleep(0.01)
+        if events:
+            break
+
+    assert len(events) == 1
